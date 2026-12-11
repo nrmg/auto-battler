@@ -1,0 +1,22 @@
+:root {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: #e8e6ef;
+  background: #1b1a22;
+  line-height: 1.4;
+}
+body { margin: 0; }
+#root { max-width: 1100px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0 0 4px; font-size: 1.6rem; }
+.hint { color: #a9a6b8; margin: 0 0 20px; }
+.fighters { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.fighter select { font-size: 1rem; padding: 4px 8px; margin-bottom: 8px; }
+.grid { display: grid; grid-template-columns: repeat(5, 72px); grid-template-rows: repeat(3, 72px); gap: 6px; }
+.cell { border: 1px dashed #44415a; border-radius: 8px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.72rem; padding: 4px; }
+.cell.item { border-style: solid; color: #111; font-weight: 600; }
+.cell.neutral { background: #c9c6d6; }
+.cell.gift { background: #8fd18b; }
+.cell.feuer { background: #f2a36b; }
+.cell.uhrwerk { background: #9cc3f0; }
+button { font-size: 1rem; padding: 8px 18px; margin: 20px 0; border-radius: 8px; border: 0; background: #7c5cff; color: white; cursor: pointer; }
+.result { font-size: 1.2rem; font-weight: 600; }
+pre.log { background: #121118; padding: 12px; border-radius: 8px; max-height: 480px; overflow: auto; font-size: 0.8rem; }
