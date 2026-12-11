@@ -8,8 +8,9 @@ Regeln und Items stammen aus dem Mini-Design-Dokument (Stand 11.12.2026).
 | Ordner | Inhalt |
 | --- | --- |
 | `src/engine/` | Kampf-Simulation ohne Grafik (deterministisch, läuft im Browser, in Tests und im Balancing-Werkzeug) |
-| `src/data/` | **Alle Spielwerte**: `items.ts` (18 Items), `rules.ts` (Kampfregeln, Perks), `demoBuilds.ts` (Beispiel-Builds) |
-| `src/App.tsx` | Browser-Oberfläche (React) |
+| `src/game/` | Run-Logik: Shop, Gold, Kaufen, Verkaufen, Kombinieren, Lager, Perks, Bot-Gegner |
+| `src/data/` | **Alle Spielwerte**: `items.ts` (18 Items), `rules.ts` (Kampfregeln, Perk-Werte), `economy.ts` (Run, Shop, Gold, Grid-Plätze, Perks), `bots.ts` (Bot-Archetypen), `demoBuilds.ts` (Beispiel-Builds für die Konsole) |
+| `src/ui/`, `src/App.tsx` | Browser-Oberfläche (React, Drag & Drop mit dnd-kit) |
 | `scripts/` | Hilfsprogramme für die Konsole |
 
 Zahlenwerte werden nur in `src/data/` geändert, nie im Engine-Code.
@@ -42,3 +43,13 @@ Wo das Design-Dokument eine Frage offen lässt, gilt vorerst:
 12. Phönixfeder wird direkt nach jedem HP-Verlust geprüft, auch wenn die HP dabei auf 0 oder darunter fallen. Weil Tod erst am Tick-Ende zählt, kann sie so noch retten.
 13. Brandstifter: Verbrennung, die man selbst verteilt, tickt alle 0,4 s statt 0,5 s (auf ganze Ticks gerundet).
 14. Schutzgrenzen: höchstens 5 Auslösungen pro Item und Tick, Trigger-Ketten höchstens 20 Schritte tief.
+
+## Annahmen zu Run und Shop
+
+1. Diamant-Items gibt es nicht im Shop. Für den Verkauf gilt ein Wert von 20 Gold (Verkauf 10 Gold).
+2. Grid: Start mit 8 offenen Plätzen (untere Reihe, mittlere Reihe Mitte). Ab Runde 5 ist die mittlere Reihe ganz offen, ab Runde 9 auch die obere Reihe.
+3. Shop-Angebote: jedes Item gleich wahrscheinlich, die Stufe gleich wahrscheinlich unter den erlaubten Stufen.
+4. Eingefrorene Angebote bleiben eingefroren, bis man sie auftaut oder kauft.
+5. Kombinieren: ein gleiches Item gleicher Stufe auf das andere ziehen (auch direkt aus dem Shop).
+6. Perk-Wahl nach Runde 3, 6 und 9 aus 3 zufälligen, verschiedenen Perks. Händler wirkt schon in der Runde, in der er gewählt wird.
+7. Bot-Gegner: 3 Archetypen (Gift, Feuer, Uhrwerk). Für jede Runde kauft ein Bot mit dem Gold, das ein Spieler bis dahin hätte, Items in fester Reihenfolge und wertet mit dem Rest auf. Einer der 3 wird zufällig gewählt.

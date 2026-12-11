@@ -123,7 +123,7 @@ export const ITEMS: readonly ItemDef[] = [
     effects: [{ type: 'damagePerEnemyBurn', factor: 2 }],
     // Die 0,2 s skalieren nicht mit der Stufe (Annahme, siehe README „Annahmen“)
     passives: [{ type: 'chargeOnEnemyBurnTick', seconds: [0.2, 0.2, 0.2, 0.2] }],
-    description: 'Schaden in Höhe von 2 × Verbrennung des Gegners; jeder Verbrennungs-Tick lädt es um 0,2 s',
+    description: 'Schaden in Höhe von 2 × Verbrennung des Gegners; jeder Verbrennungs-Tick lädt es um 0,2 s (auf jeder Stufe)',
   },
   {
     id: 'phoenixfeder',

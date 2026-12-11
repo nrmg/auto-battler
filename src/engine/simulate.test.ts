@@ -43,6 +43,18 @@ describe('Grundregeln', () => {
     expect(formatLog(run(a, b).log)).toBe(formatLog(run(a, b).log));
   });
 
+  it('zeichnet auf Wunsch einen Zustand pro Tick auf, ohne das Ergebnis zu ändern', () => {
+    const a = build('A', [['rostiges_schwert', 0, 0], ['fackel', 1, 0]]);
+    const plain = run(a, EMPTY);
+    const withFrames = simulate(a, EMPTY, DEFAULT_CONFIG, { recordFrames: true });
+    expect(formatLog(withFrames.log)).toBe(formatLog(plain.log));
+    expect(plain.frames).toBeUndefined();
+    expect(withFrames.frames).toHaveLength(withFrames.durationMs / 100 + 1);
+    const at3 = withFrames.frames![30].fighters[0].items;
+    expect(at3.find((i) => i.x === 1)).toMatchObject({ charge: 0, activations: 1 });
+    expect(at3.find((i) => i.x === 0)!.charge).toBeCloseTo(0.75);
+  });
+
   it('Start-HP = 80 + 20 × Runde', () => {
     expect(run(build('A', [], [], 1), build('B', [], [], 5), 100).fighters.map((f) => f.maxHp)).toEqual([100, 180]);
   });

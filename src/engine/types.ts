@@ -143,10 +143,29 @@ export interface FighterSnapshot {
   burn: number;
 }
 
+/** Zustand eines Items am Ende eines Ticks (für die Kampfanzeige). */
+export interface ItemFrame {
+  x: number;
+  y: number;
+  /** Aufladung 0 … 1 (passive Items: 0) */
+  charge: number;
+  /** Wie oft das Item in diesem Tick ausgelöst hat */
+  activations: number;
+  hasted: boolean;
+}
+
+/** Zustand beider Kämpfer am Ende eines Ticks (für die Kampfanzeige). */
+export interface Frame {
+  timeMs: number;
+  fighters: [FighterSnapshot & { items: ItemFrame[] }, FighterSnapshot & { items: ItemFrame[] }];
+}
+
 export interface BattleResult {
   /** 0 oder 1 = Gewinner, 'draw' = Unentschieden */
   winner: Side | 'draw';
   durationMs: number;
   fighters: [FighterSnapshot, FighterSnapshot];
   log: LogEntry[];
+  /** Nur wenn mit `recordFrames` simuliert: ein Eintrag pro Tick (inkl. Start) */
+  frames?: Frame[];
 }

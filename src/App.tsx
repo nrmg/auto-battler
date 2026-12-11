@@ -1,69 +1,150 @@
-// Vorläufige Seite: zeigt einen Kampf zwischen zwei Beispiel-Builds mit Kampf-Log.
-// Shop, Drag & Drop und Run-Ablauf kommen im nächsten Schritt (spielbarer Prototyp).
-import { useMemo, useState } from 'react';
-import { DEFAULT_CONFIG } from './data/config';
-import { DEMO_BUILDS } from './data/demoBuilds';
-import { COMBAT_RULES } from './data/rules';
-import { formatLog, levelName, simulate } from './engine/simulate';
-import type { Build } from './engine/types';
+// Hauptseite: verbindet Spiel-Logik (src/game) und Oberfläche (src/ui).
+import { useCallback, useEffect, useState } from 'react';
+import { PERKS, RUN_RULES } from './data/economy';
+import { choosePerk, fight, GameError, newRun, type FightOutcome, type RunState } from './game/run';
+import { GRID_SIZE } from './game/rules';
+import { BattleView } from './ui/BattleView';
+import { ShopView } from './ui/ShopView';
 
-function Grid({ build }: { build: Build }) {
-  const cells = [];
-  for (let y = 0; y < COMBAT_RULES.gridRows; y++) {
-    for (let x = 0; x < COMBAT_RULES.gridColumns; x++) {
-      const placed = build.items.find((i) => i.x === x && i.y === y);
-      const def = placed ? DEFAULT_CONFIG.items.get(placed.defId) : undefined;
-      cells.push(
-        <div key={`${x},${y}`} className={def ? `cell item ${def.direction}` : 'cell'} title={def ? `${def.name}: ${def.description}` : undefined}>
-          {def && placed ? `${def.name}${placed.level > 1 ? ` (${levelName(placed.level)})` : ''}` : ''}
-        </div>,
-      );
-    }
+const SAVE_KEY = 'auto-battler-run-v1';
+
+function loadRun(): RunState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as RunState;
+    const ok = typeof s.round === 'number' && Array.isArray(s.grid) && s.grid.length === GRID_SIZE && Array.isArray(s.storage) && Array.isArray(s.shop);
+    return ok ? s : null;
+  } catch {
+    return null;
   }
-  return <div className="grid">{cells}</div>;
 }
 
-function Picker({ value, onChange }: { value: number; onChange: (i: number) => void }) {
-  return (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
-      {DEMO_BUILDS.map((b, i) => (
-        <option key={b.name} value={i}>
-          {b.name}
-        </option>
-      ))}
-    </select>
-  );
+function saveRun(state: RunState) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    // Speichern ist nur ein Komfort; ohne Speicher läuft das Spiel trotzdem
+  }
 }
+
+const newSeed = () => (Date.now() ^ Math.floor(Math.random() * 2 ** 31)) | 0;
 
 export default function App() {
-  const [a, setA] = useState(0);
-  const [b, setB] = useState(1);
-  const [ran, setRan] = useState(false);
-  const result = useMemo(() => (ran ? simulate(DEMO_BUILDS[a], DEMO_BUILDS[b], DEFAULT_CONFIG) : null), [a, b, ran]);
+  const [state, setState] = useState<RunState>(() => loadRun() ?? newRun(newSeed()));
+  const [battle, setBattle] = useState<FightOutcome | null>(null);
+  /** Während der Kampf läuft, zeigt die Kopfzeile noch den Stand vor dem Kampf (sonst wäre das Ergebnis verraten). */
+  const [before, setBefore] = useState<RunState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+
+  useEffect(() => saveRun(state), [state]);
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 3500);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  const act = useCallback((action: (s: RunState) => RunState) => {
+    setState((s) => {
+      try {
+        return action(s);
+      } catch (e) {
+        if (e instanceof GameError) {
+          setError(e.message);
+          return s;
+        }
+        throw e;
+      }
+    });
+  }, []);
+
+  const startFight = () => {
+    try {
+      const outcome = fight(state);
+      setBefore(state);
+      setBattle(outcome);
+      setState(outcome.state);
+    } catch (e) {
+      if (e instanceof GameError) setError(e.message);
+      else throw e;
+    }
+  };
+
+  const restart = () => {
+    setConfirmRestart(false);
+    setBattle(null);
+    setBefore(null);
+    setState(newRun(newSeed()));
+  };
+
+  const shown = battle && before ? before : state;
 
   return (
     <>
-      <h1>Auto Battler – Kampf-Engine (Testansicht)</h1>
-      <p className="hint">Vorläufige Ansicht zum Prüfen der Kampf-Simulation. Shop, Drag &amp; Drop und Runs folgen im nächsten Schritt.</p>
-      <div className="fighters">
-        {[
-          { value: a, set: setA },
-          { value: b, set: setB },
-        ].map((side, i) => (
-          <div className="fighter" key={i}>
-            <Picker value={side.value} onChange={(v) => { side.set(v); setRan(false); }} />
-            <Grid build={DEMO_BUILDS[side.value]} />
-          </div>
-        ))}
-      </div>
-      <button onClick={() => setRan(true)}>Kampf starten</button>
-      {result && (
-        <>
-          <p className="result">
-            {result.winner === 'draw' ? 'Unentschieden' : `${result.fighters[result.winner].name} gewinnt`} nach {(result.durationMs / 1000).toFixed(1).replace('.', ',')} s
+      <header className="topbar">
+        <h1>Alchemisten-Turm</h1>
+        <div className="stats">
+          <span title="Runde">Runde {shown.round}</span>
+          <span title="Leben">♥ {shown.lives}</span>
+          <span title="Siege">Siege {shown.wins}/{RUN_RULES.winsForVictory}</span>
+          <span className="gold" title="Gold">{shown.gold} Gold</span>
+        </div>
+        {confirmRestart ? (
+          <span className="confirm">
+            Run wirklich abbrechen?{' '}
+            <button className="secondary" onClick={restart}>
+              Ja
+            </button>{' '}
+            <button className="secondary" onClick={() => setConfirmRestart(false)}>
+              Nein
+            </button>
+          </span>
+        ) : (
+          <button className="secondary" onClick={() => setConfirmRestart(true)}>
+            Neuer Run
+          </button>
+        )}
+      </header>
+
+      {error && <div className="toast" role="alert">{error}</div>}
+
+      {battle ? (
+        <BattleView key={battle.battle.log.length + ':' + state.history.length} outcome={battle} onContinue={() => { setBattle(null); setBefore(null); }} />
+      ) : state.phase === 'won' || state.phase === 'lost' ? (
+        <section className="panel end">
+          <h2>{state.phase === 'won' ? 'Run gewonnen!' : 'Run verloren'}</h2>
+          <p>
+            {state.wins} Siege, {state.history.filter((h) => h.result === 'loss').length} Niederlagen, {state.history.filter((h) => h.result === 'draw').length} Unentschieden in {state.history.length} Runden.
           </p>
-          <pre className="log">{formatLog(result.log)}</pre>
-        </>
+          <button className="fight" onClick={restart}>
+            Neuer Run
+          </button>
+        </section>
+      ) : state.phase === 'perk' ? (
+        <section className="panel">
+          <h2>Wähle einen Perk</h2>
+          <div className="perk-choices">
+            {state.perkChoices.map((id) => {
+              const perk = PERKS.find((p) => p.id === id)!;
+              return (
+                <button key={id} className="perk-card" onClick={() => act((s) => choosePerk(s, id))}>
+                  <b>{perk.name}</b>
+                  <span>{perk.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <ShopView state={state} act={act} onFight={startFight} />
+      )}
+
+      {state.history.length > 0 && !battle && (
+        <footer className="history muted small">
+          Verlauf:{' '}
+          {state.history.map((h) => `R${h.round} ${h.result === 'win' ? 'Sieg' : h.result === 'loss' ? 'Niederlage' : 'Unentschieden'} gegen ${h.opponent}`).join(' · ')}
+        </footer>
       )}
     </>
   );

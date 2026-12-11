@@ -14,6 +14,7 @@ import type {
   CombatRules,
   Effect,
   FighterSnapshot,
+  Frame,
   ItemDef,
   Level,
   LogEntry,
@@ -176,8 +177,23 @@ function snapshot(f: Fighter): FighterSnapshot {
 }
 
 /** Simuliert einen Kampf zwischen zwei Builds. */
-export function simulate(buildA: Build, buildB: Build, config: SimulationConfig): BattleResult {
+export function simulate(buildA: Build, buildB: Build, config: SimulationConfig, options: { recordFrames?: boolean } = {}): BattleResult {
   const { rules, perks } = config;
+  const frames: Frame[] | undefined = options.recordFrames ? [] : undefined;
+  const recordFrame = () => {
+    if (!frames) return;
+    const fighterFrame = (f: Fighter) => ({
+      ...snapshot(f),
+      items: f.items.map((i) => ({
+        x: i.x,
+        y: i.y,
+        charge: i.cooldownMs === null ? 0 : Math.min(1, i.charge / i.cooldownMs),
+        activations: i.activationsThisTick,
+        hasted: i.hasteTicks > 0,
+      })),
+    });
+    frames.push({ timeMs, fighters: [fighterFrame(fighters[0]), fighterFrame(fighters[1])] });
+  };
   const fighters: [Fighter, Fighter] = [createFighter(0, buildA, config), createFighter(1, buildB, config)];
   // Brandstifter: die Verbrennung, die man selbst verteilt, tickt schneller.
   // „20 % schneller“ = Intervall geteilt durch 1,2, gerundet auf ganze Ticks (500 ms → 400 ms)
@@ -392,6 +408,7 @@ export function simulate(buildA: Build, buildB: Build, config: SimulationConfig)
 
   write(null, 'start', `Kampf: ${fighters[0].name} (${fighters[0].maxHp} HP) gegen ${fighters[1].name} (${fighters[1].maxHp} HP)`);
 
+  recordFrame();
   let winner: Side | 'draw' | null = null;
   let tick = 0;
   while (winner === null && timeMs < rules.maxBattleMs) {
@@ -406,13 +423,14 @@ export function simulate(buildA: Build, buildB: Build, config: SimulationConfig)
     }
     for (const f of order) statusStep(f);
     for (const f of order) chargeStep(f);
+    recordFrame();
     winner = outcome();
   }
 
   const final: Side | 'draw' = winner ?? 'draw';
   write(null, 'end', final === 'draw' ? 'Unentschieden' : `${fighters[final].name} gewinnt`);
 
-  return { winner: final, durationMs: timeMs, fighters: [snapshot(fighters[0]), snapshot(fighters[1])], log };
+  return { winner: final, durationMs: timeMs, fighters: [snapshot(fighters[0]), snapshot(fighters[1])], log, ...(frames ? { frames } : {}) };
 }
 
 /** Kampf-Log als lesbarer Text, z. B. „[ 3,0 s] Spieler: Giftdolch löst aus“. */
